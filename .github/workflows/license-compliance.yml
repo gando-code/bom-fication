@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 BOM-FICATION contributors
+name: License compliance
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  reuse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'reuse==5.0.2'
+      - run: reuse lint
+  dco:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check sign-off matches commit author
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git rev-list "$BASE..$HEAD" | while read -r sha; do
+            author=$(git show -s --format='%an <%ae>' "$sha")
+            git show -s --format=%B "$sha" | git interpret-trailers --parse | grep -Fxi -- "Signed-off-by: $author" || exit 1
+          done
